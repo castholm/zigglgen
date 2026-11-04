@@ -18,11 +18,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(zigglgen_exe);
 
     const run_zigglgen = b.addRunArtifact(zigglgen_exe);
-    if (@hasDecl(std.Build.Step.Run, "addPassthruArgs")) {
-        run_zigglgen.addPassthruArgs();
-    } else { // TODO: Remove after 0.17
-        run_zigglgen.addArgs(b.args orelse &.{});
-    }
+    run_zigglgen.addPassthruArgs();
     run_zigglgen.step.dependOn(b.getInstallStep());
 
     const run_step = b.step("run", "Run zigglgen");
@@ -44,16 +40,10 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Sanity check zigglgen output");
     test_step.dependOn(&run_tests.step);
-
-    if (@FieldType(std.Build.Step.Fmt.Options, "paths") == []const std.Build.LazyPath) {
-        test_step.dependOn(&b.addFmt(.{
-            .check = true,
-            // Slicing a single-item pointer circumvents <https://codeberg.org/ziglang/zig/issues/35658>
-            .paths = (&zigglgen_tests.root_module.root_source_file.?)[0..1],
-        }).step);
-    } else {
-        // TODO: Remove after 0.17
-    }
+    test_step.dependOn(&b.addFmt(.{
+        .check = true,
+        .paths = &.{zigglgen_tests.root_module.root_source_file.?},
+    }).step);
 }
 
 pub const GeneratorOptions = @import("GeneratorOptions.zig");
@@ -82,8 +72,5 @@ pub fn generateSourceFile(b: *std.Build, options: GeneratorOptions) std.Build.La
     return run_zigglgen.captureStdOut(.{ .basename = "gl.zig" });
 }
 
-/// Deprecated: Use `generateModule` instead.
-pub const generateBindingsModule = generateModule;
-
-/// Deprecated: Use `generateSourceFile` instead.
-pub const generateBindingsSourceFile = generateSourceFile;
+pub const generateBindingsModule = {}; // Removed: Use `generateModule` instead.
+pub const generateBindingsSourceFile = {}; // Removed: Use `generateSourceFile` instead.

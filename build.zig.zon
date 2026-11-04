@@ -3,9 +3,9 @@
 
 .{
     .name = .zigglgen,
-    .version = "0.5.1",
+    .version = "0.6.0",
     .fingerprint = 0xf697891b962028ce,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{},
     .paths = .{
         "GeneratorOptions.zig",

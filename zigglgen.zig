@@ -7,8 +7,6 @@ const builtin = @import("builtin");
 const Options = @import("GeneratorOptions.zig");
 const registry = @import("api_registry.zig");
 
-// TODO: Replace all uses of 'std.meta' with '@typeInfo' after 0.17
-
 /// Usage: `zigglen <api>-<version>[-<profile>] [<extension> ...]`
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
@@ -64,7 +62,7 @@ const ApiVersionProfile = struct {
         const maybe_raw_profile = raw_it.next();
         if (raw_it.next() != null) return error.UnknownExtraField;
 
-        var api: registry.Api.Name = switch (inline for (comptime std.meta.fieldNames(Options.Api)) |field_name| {
+        var api: registry.Api.Name = switch (inline for (@typeInfo(Options.Api).@"enum".field_names) |field_name| {
             if (std.mem.eql(u8, raw_api, field_name)) break @field(Options.Api, field_name);
         } else return error.InvalidApi) {
             .gl => .gl,
@@ -72,7 +70,7 @@ const ApiVersionProfile = struct {
             .glsc => .glsc2,
         };
 
-        const version: [2]u8 = inline for (comptime std.meta.fieldNames(Options.Version)) |field_name| {
+        const version: [2]u8 = inline for (@typeInfo(Options.Version).@"enum".field_names) |field_name| {
             if (std.mem.eql(u8, raw_version, field_name)) {
                 const dot = std.mem.indexOfScalar(u8, raw_version, '.').?;
                 break .{
@@ -83,7 +81,7 @@ const ApiVersionProfile = struct {
         } else return error.InvalidVersion;
 
         var maybe_profile: ?registry.ProfileName = if (maybe_raw_profile) |raw_profile|
-            switch (inline for (comptime std.meta.fieldNames(Options.Profile)) |field_name| {
+            switch (inline for (@typeInfo(Options.Profile).@"enum".field_names) |field_name| {
                 if (std.mem.eql(u8, raw_profile, field_name)) break @field(Options.Profile, field_name);
             } else return error.InvalidProfile) {
                 .core => .core,
@@ -113,7 +111,7 @@ const ApiVersionProfile = struct {
         switch (api) {
             .gl => {
                 // The Core/Compatibility profiles were introduced in GL 3.2.
-                if (version[0] < 3 or version[0] == 3 and version[1] < 2) {
+                if (version[0] < 3 or (version[0] == 3 and version[1] < 2)) {
                     if (maybe_profile != null) return error.UnsupportedProfile;
                     maybe_profile = .compatibility;
                 } else if (maybe_profile) |profile| switch (profile) {
@@ -154,12 +152,12 @@ fn parseExtension(raw: []const u8, api: registry.Api.Name) ParseExtensionError!r
     // Statically assert that 'api_registry.zig' and 'GeneratorOptions.zig' are in sync.
     comptime {
         @setEvalBranchQuota(100_000);
-        for (std.meta.fieldNames(registry.Extension.Name), std.meta.fieldNames(Options.Extension)) |a, b| {
+        for (@typeInfo(registry.Extension.Name).@"enum".field_names, @typeInfo(Options.Extension).@"enum".field_names) |a, b| {
             std.debug.assert(std.mem.eql(u8, a, b));
         }
     }
 
-    const extension: registry.Extension.Name = inline for (comptime std.meta.fieldNames(registry.Extension.Name)) |field_name| {
+    const extension: registry.Extension.Name = inline for (@typeInfo(registry.Extension.Name).@"enum".field_names) |field_name| {
         if (std.mem.eql(u8, raw, field_name)) break @field(registry.Extension.Name, field_name);
     } else return error.InvalidExtension;
 
@@ -268,7 +266,7 @@ fn resolveQuery(
     // Add/remove API features
     for (registry.apis) |reg_api| {
         if (reg_api.name != api) continue;
-        if (reg_api.version[0] > version[0] or reg_api.version[0] == version[0] and reg_api.version[1] > version[1]) continue;
+        if (reg_api.version[0] > version[0] or (reg_api.version[0] == version[0] and reg_api.version[1] > version[1])) continue;
         for (reg_api.remove) |feature| {
             std.debug.assert(feature.api == null);
             if (feature.profile != null and feature.profile != profile) continue;
@@ -651,7 +649,7 @@ fn renderCode(
         \\    pub fn init(procs: *ProcTable, loader: anytype) bool {
         \\        @setEvalBranchQuota(1_000_000);
         \\        var success: u1 = 1;
-        \\        inline for (comptime std.meta.fieldNames(ProcTable)) |field_name| {
+        \\        inline for (@typeInfo(ProcTable).@"struct".field_names) |field_name| {
         \\            switch (@typeInfo(@FieldType(ProcTable, field_name))) {
         \\                .pointer => |ptr_info| switch (@typeInfo(ptr_info.child)) {
         \\                    .@"fn" => {
@@ -740,7 +738,7 @@ fn renderCode(
         \\        const loader_info = @typeInfo(@TypeOf(loader));
         \\        const loader_is_fn =
         \\            loader_info == .@"fn" or
-        \\            loader_info == .pointer and @typeInfo(loader_info.pointer.child) == .@"fn";
+        \\            (loader_info == .pointer and @typeInfo(loader_info.pointer.child) == .@"fn");
         \\        if (loader_is_fn) {
         \\            return @as(?PROC, loader(@as([*:0]const u8, prefixed_name)));
         \\        } else {
